@@ -1,0 +1,328 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: light dark;
+  
+  /* Default light theme background/text */
+  --bg-app: #ffffff;
+  --text-default: #1f2937;
+  
+  /* These will be overridden by ThemeProvider */
+  --primary: #10b981;
+  --primary-secondary: #34d399;
+  --primary-accent: #059669;
+  --primary-light: #6ee7b7;
+  --primary-dark: #047857;
+  
+  /* UI specific variables */
+  --sidebar-bg: #047857;
+  --sidebar-hover: #059669;
+  --sidebar-active: #10b981;
+  --header-bg: #34d399;
+  --button-primary: #10b981;
+  --button-hover: #059669;
+  --link-color: #10b981;
+  --link-hover: #047857;
+  --border-focus: #6ee7b7;
+  --selection-bg: #6ee7b7;
+  --scrollbar-thumb: #059669;
+  --scrollbar-track: #6ee7b7;
+  --notification-badge: #10b981;
+  --mention-bg: #6ee7b740;
+  --message-highlight: #6ee7b720;
+
+  /* Login page specific variables - Light theme */
+  --bg-primary: #f9fafb;
+  --bg-secondary: #ffffff;
+  --bg-hover: #f3f4f6;
+  --text-white: #ffffff;
+  --text-black: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #9ca3af;
+  --text-link: #10b981;
+  --border-primary: #e5e7eb;
+  --border-secondary: #d1d5db;
+  --accent-primary: #10b981;
+  --accent-red: #ef4444;
+  --accent-green: #10b981;
+  --transition-fast: 150ms ease;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark {
+  --bg-app: #1a1a1a;
+  --text-default: rgba(255, 255, 255, 0.87);
+  --sidebar-bg: #1f2937;
+  --sidebar-hover: #374151;
+  --border-color: #374151;
+  
+  /* Login page specific variables - Dark theme */
+  --bg-primary: #111827;
+  --bg-secondary: #1f2937;
+  --bg-hover: #374151;
+  --text-white: #f9fafb;
+  --text-black: #111827;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --text-link: #10b981;
+  --border-primary: #374151;
+  --border-secondary: #4b5563;
+  --accent-primary: #10b981;
+  --accent-red: #f87171;
+  --accent-green: #34d399;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  place-items: center;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--bg-app);
+  color: var(--text-default);
+}
+
+/* Apply theme variables to elements */
+#root {
+  width: 100%;
+  height: 100vh;
+  background-color: var(--bg-app);
+  color: var(--text-default);
+}
+
+/* Sidebar styles */
+.sidebar {
+  background-color: var(--sidebar-bg);
+}
+
+.sidebar-item:hover {
+  background-color: var(--sidebar-hover);
+}
+
+.sidebar-item.active {
+  background-color: var(--sidebar-active);
+}
+
+/* Header styles */
+.header {
+  background-color: var(--header-bg);
+}
+
+/* Button styles */
+.btn-primary {
+  background-color: var(--button-primary);
+  color: white;
+}
+
+.btn-primary:hover {
+  background-color: var(--button-hover);
+}
+
+/* Link styles */
+a {
+  color: var(--link-color);
+}
+
+a:hover {
+  color: var(--link-hover);
+}
+
+/* Selection styles */
+::selection {
+  background-color: var(--selection-bg);
+}
+
+/* Scrollbar styles */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-accent);
+}
+
+/* Message styles */
+.message-highlight {
+  background-color: var(--message-highlight);
+}
+
+.mention {
+  background-color: var(--mention-bg);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+/* Badge styles */
+.badge {
+  background-color: var(--notification-badge);
+  color: white;
+}
+
+
+
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  /* Message highlight animation */
+  @keyframes message-highlight-pulse {
+    0%, 100% {
+      background-color: rgba(16, 185, 129, 0.15);
+    }
+    50% {
+      background-color: rgba(16, 185, 129, 0.3);
+    }
+  }
+  
+  .animate-message-highlight {
+    animation: message-highlight-pulse 1s ease-in-out 3;
+  }
+}
+
+/* Responsive visibility utilities */
+@media (max-width: 639px) {
+  .hide-on-mobile {
+    display: none !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .hide-on-tablet {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hide-on-desktop {
+    display: none !important;
+  }
+}
+
+/* Responsive panel widths */
+:root {
+  /* Default panel widths */
+  --sidebar-width: 300px;
+  --thread-panel-width: 400px;
+  --profile-panel-width: 360px;
+  --search-panel-width: 380px;
+  --header-height: 60px;
+}
+
+/* Tablet adjustments */
+@media (max-width: 1023px) {
+  :root {
+    --thread-panel-width: 340px;
+    --profile-panel-width: 320px;
+    --search-panel-width: 340px;
+  }
+}
+
+/* Mobile adjustments */
+@media (max-width: 639px) {
+  :root {
+    --sidebar-width: 100%;
+    --thread-panel-width: 100%;
+    --profile-panel-width: 100%;
+    --search-panel-width: 100%;
+    --header-height: 56px;
+  }
+}
+
+/* Slide animations for mobile panels */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.25s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.3s ease-out forwards;
+}
+
+/* Mobile-friendly scrollbar */
+@media (max-width: 639px) {
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+}
+
+/* Touch-friendly tap targets */
+@media (max-width: 639px) {
+  button, 
+  [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  input, 
+  textarea, 
+  select {
+    font-size: 16px; /* Prevents iOS zoom on focus */
+  }
+}

@@ -1,0 +1,179 @@
+import axios from 'axios'
+import { useAuthStore } from '../stores/authStore'
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/chat',
+  timeout: 15000,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+// Attach JWT to every request
+api.interceptors.request.use((config) => {
+  const token = useAuthStore.getState().accessToken
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// Handle auth errors globally — try refresh before logging out
+let isRefreshing = false
+let failedQueue = []
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((p) => {
+    if (error) p.reject(error)
+    else p.resolve(token)
+  })
+  failedQueue = []
+}
+
+api.interceptors.response.use(
+  (res) => res,
+  async (error) => {
+    const originalRequest = error.config
+
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      const refreshToken = useAuthStore.getState().refreshToken
+      if (!refreshToken) {
+        useAuthStore.getState().logout()
+        return Promise.reject(error)
+      }
+
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject })
+        }).then((token) => {
+          originalRequest.headers.Authorization = `Bearer ${token}`
+          return api(originalRequest)
+        }).catch((err) => Promise.reject(err))
+      }
+
+      originalRequest._retry = true
+      isRefreshing = true
+
+      try {
+        const { data } = await axios.post(
+          `${api.defaults.baseURL}/auth/refresh`,
+          { refreshToken },
+          { headers: { 'Content-Type': 'application/json' } },
+        )
+
+        const { accessToken: newAccess, refreshToken: newRefresh } = data.data
+        useAuthStore.getState().setTokens(newAccess, newRefresh)
+
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`
+        processQueue(null, newAccess)
+        return api(originalRequest)
+      } catch (refreshError) {
+        processQueue(refreshError, null)
+        useAuthStore.getState().logout()
+        return Promise.reject(refreshError)
+      } finally {
+        isRefreshing = false
+      }
+    }
+
+    return Promise.reject(error)
+  },
+)
+
+// ─── Auth ────────────────────────────────────────────────────────────────
+export const authAPI = {
+  // Native auth
+  register: (data) => api.post('/auth/register', data),
+  login: (data) => api.post('/auth/login', data),
+
+  // FlowTask SSO
+  loginFlowTask: (token) => api.post('/auth/login/flowtask', { token }),
+  sync: () => api.post('/auth/sync'),
+
+  // Token management
+  refresh: (refreshToken) => api.post('/auth/refresh', { refreshToken }),
+  logout: (refreshToken) => api.post('/auth/logout', { refreshToken }),
+
+  // Email verification
+  resendVerification: (email) => api.post('/auth/resend-verification', { email }),
+
+  // Password reset
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (data) => api.post('/auth/reset-password', data),
+
+  // Profile
+  me: () => api.get('/auth/me'),
+  updatePreferences: (prefs) => api.put('/auth/preferences', prefs),
+  uploadAvatar: (formData, options = {}) => api.post('/auth/avatar', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+    onUploadProgress: options.onUploadProgress,
+  }),
+  searchUsers: (q) => api.get('/auth/users/search', { params: { q } }),
+  getFlowTaskUsers: () => api.get('/auth/users/flowtask'),
+}
+
+// ─── Channels ────────────────────────────────────────────────────────────
+export const channelAPI = {
+  list: () => api.get('/channels'),
+  get: (id) => api.get(`/channels/${id}`),
+  getBySlug: (slug) => api.get(`/channels/slug/${slug}`),
+  create: (data) => api.post('/channels', data),
+  update: (id, data) => api.put(`/channels/${id}`, data),
+  archive: (id) => api.post(`/channels/${id}/archive`),
+  delete: (id) => api.delete(`/channels/${id}`),
+  createDM: (targetUserId) => api.post('/channels/dm', { targetUserId }),
+  addMember: (id, userId) => api.post(`/channels/${id}/members`, { userId }),
+  removeMember: (id, userId) => api.delete(`/channels/${id}/members/${userId}`),
+  leave: (id) => api.post(`/channels/${id}/leave`),
+  search: (q) => api.get('/channels/search', { params: { q } }),
+  getMembers: (id) => api.get(`/channels/${id}/members`),
+}
+
+// ─── Messages ────────────────────────────────────────────────────────────
+export const messageAPI = {
+  list: (channelId, params) => api.get(`/channels/${channelId}/messages`, { params }),
+  send: (channelId, data) => api.post(`/channels/${channelId}/messages`, data),
+  get: (id) => api.get(`/messages/${id}`),
+  edit: (id, content) => api.put(`/messages/${id}`, { content }),
+  delete: (id) => api.delete(`/messages/${id}`),
+  addReaction: (id, emoji) => api.post(`/messages/${id}/reactions`, { emoji }),
+  removeReaction: (id, emoji) => api.delete(`/messages/${id}/reactions/${emoji}`),
+  pin: (id) => api.post(`/messages/${id}/pin`),
+  unpin: (id) => api.delete(`/messages/${id}/pin`),
+  getPinned: (channelId) => api.get(`/channels/${channelId}/pins`),
+  archive: (id) => api.post(`/messages/${id}/archive`),
+  unarchive: (id) => api.post(`/messages/${id}/unarchive`),
+  getArchived: () => api.get('/messages/archived'),
+  search: (q, channelId) => api.get('/messages/search', { params: { q, channelId } }),
+  uploadFiles: (channelId, formData, options = {}) => api.post(`/channels/${channelId}/upload`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+    onUploadProgress: options.onUploadProgress,
+  }),
+}
+
+// ─── Threads ─────────────────────────────────────────────────────────────
+export const threadAPI = {
+  create: (data) => api.post('/threads', data),
+  get: (id) => api.get(`/threads/${id}`),
+  replies: (id, params) => api.get(`/threads/${id}/replies`, { params }),
+  byTask: (taskId) => api.get(`/threads/task/${taskId}`),
+  channelThreads: (channelId) => api.get(`/channels/${channelId}/threads`),
+  myThreads: () => api.get('/threads/my'),
+  lock: (id) => api.post(`/threads/${id}/lock`),
+  resolve: (id) => api.post(`/threads/${id}/resolve`),
+  updateTitle: (id, title) => api.put(`/threads/${id}/title`, { title }),
+}
+
+// ─── Read Receipts ───────────────────────────────────────────────────────
+export const readReceiptAPI = {
+  getUnread: () => api.get('/unread'),
+  markRead: (channelId, lastReadMessageId) =>
+    api.post(`/channels/${channelId}/read`, { lastReadMessageId }),
+}
+
+// ─── Bot ─────────────────────────────────────────────────────────────────
+export const botAPI = {
+  command: (command, channelId) => api.post('/bot/command', { command, channelId }),
+}
+
+export default api
